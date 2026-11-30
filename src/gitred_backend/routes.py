@@ -1,0 +1,68 @@
+import httpx
+from fastapi import APIRouter, HTTPException, Request, Response
+
+from .crypto import InvalidSession, open_access_token
+from .forgejo import forgejo_proxy_request
+
+router = APIRouter(prefix="/api", tags=["bff"])
+
+
+def _session_from_bearer(request: Request) -> dict:
+    authorization = request.headers.get("authorization", "")
+    scheme, separator, token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not separator or not token:
+        raise HTTPException(
+            status_code=401,
+            detail="A GitRed access token is required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    try:
+        return open_access_token(token)
+    except InvalidSession as exc:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired GitRed access token",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+
+def _upstream_path(path: str) -> str:
+    if any(segment in {".", ".."} for segment in path.split("/")):
+        raise HTTPException(status_code=400, detail="Invalid API path")
+
+    aliases = {
+        "me": "user",
+        "repos": "user/repos",
+    }
+    return aliases.get(path, path)
+
+
+@router.api_route(
+    "",
+    methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+)
+@router.api_route(
+    "/",
+    methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+)
+@router.api_route(
+    "/{path:path}",
+    methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+)
+async def proxy_forgejo(request: Request, path: str = "") -> Response:
+    if request.method == "OPTIONS":
+        return Response(status_code=204)
+
+    session = _session_from_bearer(request)
+    upstream_path = _upstream_path(path)
+    query = list(request.query_params.multi_items())
+    if path == "repos" and not any(key == "limit" for key, _ in query):
+        query.append(("limit", "50"))
+
+    try:
+        return await forgejo_proxy_request(request, session, upstream_path, params=query)
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="Forgejo request timed out") from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=502, detail="Could not reach Forgejo") from exc
