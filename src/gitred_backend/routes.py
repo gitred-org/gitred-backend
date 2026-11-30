@@ -1,3 +1,5 @@
+import logging
+
 import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
 
@@ -6,10 +8,12 @@ from .forgejo import forgejo_proxy_request
 
 router = APIRouter(prefix="/api", tags=["bff"])
 
+logger = logging.getLogger(__name__)
 
 def _session_from_bearer(request: Request) -> dict:
     authorization = request.headers.get("authorization", "")
     scheme, separator, token = authorization.partition(" ")
+    logger.debug("Bearer authorization header present: %s", scheme.lower() == "bearer" and bool(token))
     if scheme.lower() != "bearer" or not separator or not token:
         raise HTTPException(
             status_code=401,

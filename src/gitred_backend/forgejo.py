@@ -1,4 +1,5 @@
 from typing import Any
+import logging
 
 import httpx
 from fastapi import Request, Response
@@ -6,6 +7,9 @@ from fastapi import Request, Response
 from .config import settings
 from .deps import refresh_session
 
+
+logger = logging.getLogger(__name__)
+logger.debug("DEBUG test")
 
 _HOP_BY_HOP_HEADERS = {
     "connection",
@@ -86,6 +90,7 @@ async def forgejo_proxy_request(
         for name, value in request.headers.items()
         if name.lower() not in excluded_request_headers
     }
+    logger.debug(f'Request headers: {headers}')
     headers["Authorization"] = f"Bearer {session['access_token']}"
 
     async with httpx.AsyncClient(timeout=30.0, follow_redirects=False) as client:
