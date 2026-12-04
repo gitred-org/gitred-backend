@@ -64,6 +64,58 @@ class ProxyRouteTests(unittest.TestCase):
         self.assertEqual(call.args[2], "user/repos")
         self.assertEqual(call.kwargs["params"], [("sort", "updated"), ("limit", "50")])
 
+    def test_repository_search_proxies_query_to_forgejo(self) -> None:
+        bearer = seal_access_token(self.session)
+        forwarded_response = Response(
+            content=b'{"data":[],"ok":true}',
+            status_code=200,
+            headers={"Content-Type": "application/json"},
+        )
+        mocked = AsyncMock(return_value=forwarded_response)
+
+        with patch("src.gitred_backend.routes.forgejo_proxy_request", mocked):
+            response = self.client.get(
+                "/api/repositories/search?q=angular%20repo",
+                headers={"Authorization": f"Bearer {bearer}"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"data": [], "ok": True})
+        call = mocked.call_args
+        self.assertEqual(call.args[2], "repos/search")
+        self.assertEqual(call.kwargs["params"], [("q", "angular repo")])
+
+    def test_user_search_proxies_query_to_forgejo(self) -> None:
+        bearer = seal_access_token(self.session)
+        forwarded_response = Response(
+            content=b'{"data":[],"ok":true}',
+            status_code=200,
+            headers={"Content-Type": "application/json"},
+        )
+        mocked = AsyncMock(return_value=forwarded_response)
+
+        with patch("src.gitred_backend.routes.forgejo_proxy_request", mocked):
+            response = self.client.get(
+                "/api/users/search?q=octo%20cat",
+                headers={"Authorization": f"Bearer {bearer}"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"data": [], "ok": True})
+        call = mocked.call_args
+        self.assertEqual(call.args[2], "users/search")
+        self.assertEqual(call.kwargs["params"], [("q", "octo cat")])
+
+    def test_user_search_requires_non_empty_query(self) -> None:
+        bearer = seal_access_token(self.session)
+
+        response = self.client.get(
+            "/api/users/search?q=",
+            headers={"Authorization": f"Bearer {bearer}"},
+        )
+
+        self.assertEqual(response.status_code, 422)
+
     def test_access_token_endpoint_requires_session_cookie(self) -> None:
         self.assertEqual(self.client.post("/auth/access-token").status_code, 401)
 
