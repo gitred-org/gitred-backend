@@ -79,7 +79,7 @@ async def forgejo_proxy_request(
     params: list[tuple[str, str]] | None = None,
 ) -> Response:
     url: str = f"{settings.forgejo_url.rstrip('/')}/{path.lstrip('/')}"
-    connection_headers: set[Any]: set[Any] = {
+    connection_headers: set[Any]     = {
         value.strip().lower()
         for value in request.headers.get("connection", "").split(",")
         if value.strip()
