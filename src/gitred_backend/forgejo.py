@@ -8,10 +8,10 @@ from .config import settings
 from .deps import refresh_session
 
 
-logger = logging.getLogger(__name__)
+logger: logging.Logger = logging.getLogger(__name__)
 logger.debug("DEBUG test")
 
-_HOP_BY_HOP_HEADERS = {
+_HOP_BY_HOP_HEADERS: set[str] = {
     "connection",
     "keep-alive",
     "proxy-authenticate",
@@ -21,13 +21,13 @@ _HOP_BY_HOP_HEADERS = {
     "transfer-encoding",
     "upgrade",
 }
-_REQUEST_ONLY_HEADERS = _HOP_BY_HOP_HEADERS | {
+_REQUEST_ONLY_HEADERS: set[str] = _HOP_BY_HOP_HEADERS | {
     "authorization",
     "cookie",
     "host",
     "content-length",
 }
-_RESPONSE_ONLY_HEADERS = _HOP_BY_HOP_HEADERS | {
+_RESPONSE_ONLY_HEADERS: set[str] = _HOP_BY_HOP_HEADERS | {
     "content-encoding",
     "content-length",
     "set-cookie",
@@ -78,14 +78,14 @@ async def forgejo_proxy_request(
     path: str,
     params: list[tuple[str, str]] | None = None,
 ) -> Response:
-    url = f"{settings.forgejo_url.rstrip('/')}/{path.lstrip('/')}"
-    connection_headers = {
+    url: str = f"{settings.forgejo_url.rstrip('/')}/{path.lstrip('/')}"
+    connection_headers: set[Any]: set[Any] = {
         value.strip().lower()
         for value in request.headers.get("connection", "").split(",")
         if value.strip()
-    }
-    excluded_request_headers = _REQUEST_ONLY_HEADERS | connection_headers
-    headers = {
+    } # Set comprehension, basicamente construir um conjunto com base na iteração sobre uma expressão
+    excluded_request_headers: set[str | Any] = _REQUEST_ONLY_HEADERS | connection_headers
+    headers: dict[Any, Any] = {
         name: value
         for name, value in request.headers.items()
         if name.lower() not in excluded_request_headers
